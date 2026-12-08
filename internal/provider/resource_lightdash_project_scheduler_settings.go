@@ -298,15 +298,14 @@ func (r *projectSchedulerSettingsResource) ImportState(ctx context.Context, req 
 	}
 
 	// Set the resource attributes
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), projectUuid)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), getSchedulerSettingsResourceId(organization_uuid, projectUuid))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("organization_uuid"), organization_uuid)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("project_uuid"), projectUuid)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("scheduler_timezone"), importedSettings.SchedulerTimezone)...)
 }
 
-func getSchedulerSettingsResourceId(organization_uuid string, settings_uuid string) string {
-	// Return the resource ID
-	return fmt.Sprintf("organizations/%s/scheduler_settings/%s", organization_uuid, settings_uuid)
+func getSchedulerSettingsResourceId(organizationUUID, projectUUID string) string {
+	return fmt.Sprintf("organizations/%s/projects/%s/scheduler_settings", organizationUUID, projectUUID)
 }
 
 func extractSchedulerSettingsResourceId(input string) ([]string, error) {
@@ -314,7 +313,12 @@ func extractSchedulerSettingsResourceId(input string) ([]string, error) {
 	pattern := `^organizations/([^/]+)/projects/([^/]+)/scheduler_settings$`
 	groups, err := extractStrings(input, pattern)
 	if err != nil {
-		return nil, fmt.Errorf("could not extract resource ID: %w", err)
+		// Accept IDs emitted by older versions so old state can still be re-imported.
+		legacyPattern := `^organizations/([^/]+)/scheduler_settings/([^/]+)$`
+		groups, err = extractStrings(input, legacyPattern)
+		if err != nil {
+			return nil, fmt.Errorf("could not extract resource ID: %w", err)
+		}
 	}
 
 	// Return the captured strings
